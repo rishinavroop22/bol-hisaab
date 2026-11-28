@@ -6,6 +6,8 @@ About 12 crore Indians are casual workers paid by the day, often in cash and in 
 
 Built for *India Runs on Voice* (Scaler × Wispr Flow), theme: **livelihoods and small business**. Team **C-Coders**.
 
+**Live demo:** https://bol-hisaab.onrender.com (open in Chrome and allow the mic; free hosting, so the first load after a quiet spell can take ~50 seconds. Demo data reloads whenever the server restarts.)
+
 ---
 
 ## Run it
