@@ -211,6 +211,12 @@ test('slot: answering employer name alone', () => {
   const r = u('Sharma', { awaiting: 'employer', pending: p });
   assert.equal(r.entry.employer.id, 2);
 });
+test('slot: a different name answers "Verma ji ke liye?"', () => {
+  const p = u('aaj kaam kiya 600 banta tha 400 mila', { lastEmployer: EMPS[0] }).entry;
+  const r = u('Sharma ji', { awaiting: 'employer_suggest', pending: p, suggestEmployer: EMPS[0] });
+  assert.equal(r.intent, 'CORRECTION');
+  assert.equal(r.entry.employer.id, 2);
+});
 test('slot: bare number correction on work asks which amount', () => {
   const r = u('nahi 500', { awaiting: 'confirm', pending: base() });
   assert.equal(r.slots.amount_unlabeled, 500);

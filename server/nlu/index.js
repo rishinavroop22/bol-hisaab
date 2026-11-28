@@ -278,11 +278,18 @@ export function understand(text, lang = 'hi', ctx = {}, employers = [], opts = {
     const yes = has('yes');
     const no = has('no') && !(RX.zero.test(p.kt) && awaiting !== 'confirm');
     slots = extractSlots(p, pending ? 'CORRECTION' : base, ctx);
+    const askedWho = awaiting === 'employer_suggest' || awaiting === 'employer_confirm';
+    if (askedWho && pending && !yes && !no && !slots.employer) {
+      // "Verma ji ke liye?" -> "Sharma ji" : a different name is an answer, not noise
+      const used = new Set(p.nums.flatMap((n) => range(n.start, n.end)));
+      const emp = nameFromAnswer(p.tokens, employers, used);
+      if (emp) slots.employer = emp;
+    }
     const slotInfo = ['employer', 'date', 'day_fraction', 'amount_due', 'amount_paid', 'amount_advance', 'amount_unlabeled'].some((k) => slots[k] != null);
     const newType = LOG_TYPES[base];
     if (STRONG.has(base) || (newType && pending && newType !== pending.type && p.moneyNums.length && p.employer && !no)) {
       intent = base;
-    } else if (pending && slotInfo && (awaiting === 'confirm' || awaiting.startsWith('check_') || no)) {
+    } else if (pending && slotInfo && (awaiting === 'confirm' || awaiting.startsWith('check_') || askedWho || no)) {
       intent = 'CORRECTION';
     } else if (no) intent = 'CONFIRM_NO';
     else if (yes) intent = 'CONFIRM_YES';

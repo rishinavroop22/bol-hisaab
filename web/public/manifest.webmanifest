@@ -1,0 +1,16 @@
+{
+  "name": "Bol Hisaab - बोल हिसाब",
+  "short_name": "Bol Hisaab",
+  "description": "Voice-only wage diary for daily-wage workers",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8EE",
+  "theme_color": "#E8590C",
+  "lang": "hi",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

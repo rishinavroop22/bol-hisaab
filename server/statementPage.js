@@ -61,7 +61,7 @@ export function renderStatementPage(data) {
     <div class="vicon">${verify.verified ? '✔' : '!'}</div>
     <div>
       <b>${verify.verified ? 'सत्यापित / Verified' : 'बदला गया / Changed'}</b>
-      <div>${esc(verify.message)}</div>
+      <div>${verify.verified ? `प्रविष्टियाँ नहीं बदलीं / Entries unchanged since ${esc(fmtTime(verify.created_at))}` : esc(verify.message)}</div>
       <div class="hash">Ledger fingerprint (SHA-256): <code>${esc(data.head_hash)}</code></div>
     </div>
   </section>
