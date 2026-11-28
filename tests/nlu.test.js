@@ -273,3 +273,94 @@ test('LLM output is validated and re-parsed by rules', () => {
   assert.equal(r.entry.amount_paid, 400);
   assert.equal(validate({ intent: 'DROP TABLE' }), null);
 });
+
+// ---------- Money correctness (unpaid vs paid) ----------
+const amounts = (r) => r.entry && [r.entry.type, r.entry.amount_due, r.entry.amount_paid];
+
+// 1. "baaki / lena hai / bacha" next to a number is unpaid, never paid
+for (const s of ['Verma ji ka 200 baaki hai', 'Verma ji ka 200 baki hai', 'वर्मा जी का 200 बाकी है', 'Verma ji ka 200 lena hai', 'Verma ji se 300 bacha hai', 'Verma ji ka 200 dena hai']) {
+  test(`unpaid: "${s}" is a balance statement, not a payment`, () => {
+    const r = u(s);
+    assert.equal(r.intent, 'QUERY_BALANCE');
+    assert.equal(r.entry, null);
+    assert.equal(r.slots.employer.id, 1);
+    assert.ok(r.slots.stated_balance > 0);
+  });
+}
+test('unpaid: "400 diye 200 baaki" -> payment of 400 only', () => {
+  const r = u('Verma ji ne 400 diye 200 baaki');
+  assert.deepEqual(amounts(r), ['payment', null, 400]);
+});
+test('unpaid: work + "400 diye 200 baaki" -> due 600, paid 400', () => {
+  assert.deepEqual(amounts(u('Verma ji ke yahan kaam kiya, 400 diye 200 baaki')), ['work', 600, 400]);
+});
+test('unpaid: work + only "200 baaki" -> paid = due - 200', () => {
+  assert.deepEqual(amounts(u('kaam kiya Verma ji 200 baaki')), ['work', 600, 400]);
+});
+test('unpaid: "200 baaki hai" while filling an entry is an answer, not a query', () => {
+  const p = u('Verma ji ke yahan kaam kiya').entry;
+  const r = u('200 baaki hai', { awaiting: 'amount_paid', pending: p });
+  assert.equal(r.intent, 'CORRECTION');
+  assert.deepEqual(amounts(r), ['work', 600, 400]);
+});
+test('unpaid: "dena tha" is still the amount due', () => {
+  assert.deepEqual(amounts(u('Verma ji ke yahan kaam kiya, 600 dena tha, 400 diye')), ['work', 600, 400]);
+});
+
+// 2. Negation
+for (const s of ['Verma ji ne 500 nahi diye', 'वर्मा जी ने 500 नहीं दिए', 'Verma ji nahi mila 500', 'Verma ji se 500 mila nahi']) {
+  test(`negation: "${s}" never saves 500 as paid`, () => {
+    const r = u(s);
+    assert.ok(!r.entry || r.entry.amount_paid !== 500, JSON.stringify(amounts(r)));
+    assert.equal(r.intent, 'QUERY_BALANCE');
+  });
+}
+test('negation: "कुछ नहीं मिला" after the amount means paid 0', () => {
+  assert.deepEqual(amounts(u('Verma ji 600 kaam kiya, कुछ नहीं मिला')), ['work', 600, 0]);
+});
+test('negation: "nahi mile" in a work sentence leaves that amount unpaid', () => {
+  assert.deepEqual(amounts(u('Verma ji ke yahan kaam kiya 600 banta tha, 200 nahi mile')), ['work', 600, 400]);
+});
+test('negation: a leading "Nahi," correction still works', () => {
+  const p = u('Aaj Verma ji ki site pe poora din kaam kiya, 600 banta tha, 400 mila').entry;
+  assert.deepEqual(amounts(u('Nahi, 500 mila', { awaiting: 'confirm', pending: p })), ['work', 600, 500]);
+});
+
+// 3. English amount words
+test('english: "due 600, got 400"', () => assert.deepEqual(amounts(u('worked at Verma ji, due 600, got 400')), ['work', 600, 400]));
+test('english: "wage 600 received 500"', () => assert.deepEqual(amounts(u('Verma ji wage 600 received 500')), ['work', 600, 500]));
+test('english: "rate 700 should get, paid 300"', () => assert.deepEqual(amounts(u('Verma ji rate 700 should get, paid 300')), ['work', 700, 300]));
+test('english: "should get 700, given 300"', () => assert.deepEqual(amounts(u('Verma ji work, should get 700, given 300')), ['work', 700, 300]));
+
+// 4. Work verbs without "kaam"
+for (const s of ['safai ki', 'jhaadu pocha kiya', 'bartan dhoye', 'khana banaya', 'putai ki', 'painting ki', 'chinai ki', 'majdoori ki', 'dihadi lagayi', 'ghar ka kaam kiya']) {
+  test(`work verb: "Verma ji ke yahan ${s}, 300 mile" is LOG_WORK`, () => {
+    const r = u(`Verma ji ke yahan ${s}, 300 mile`);
+    assert.equal(r.intent, 'LOG_WORK');
+    assert.equal(r.entry.amount_paid, 300);
+  });
+}
+
+// 5. Two bare numbers
+test('two bare numbers: "Verma ji 600 400" -> due 600, paid 400, read back', () => {
+  const r = u('Verma ji 600 400');
+  assert.equal(r.intent, 'LOG_WORK');
+  assert.deepEqual(amounts(r), ['work', 600, 400]);
+  assert.match(readBack('hi', r.entry, TODAY), /600 mein se 400 mila/);
+});
+
+// 6. Paid in full
+for (const s of ['Verma ji ke yahan kaam kiya, poore paise mil gaye', 'Verma ji kaam kiya pura mila', 'Verma ji kaam kiya sab mil gaya', 'Verma ji ke yahan kaam kiya, पूरे पैसे मिल गए']) {
+  test(`paid in full: "${s}" -> paid = due`, () => assert.deepEqual(amounts(u(s)), ['work', 600, 600]));
+}
+test('paid in full: follows a stated due and a half day', () => {
+  assert.deepEqual(amounts(u('Verma ji kaam kiya 700 banta tha, pura mila')), ['work', 700, 700]);
+  const r = u('Sharma ji aadha din, poore paise mil gaye');
+  assert.equal(r.entry.day_fraction, 0.5);
+  assert.deepEqual(amounts(r), ['work', 250, 250]);
+});
+test('paid in full: as a correction at the read-back', () => {
+  const p = u('Verma ji ke yahan kaam kiya 400 mila').entry;
+  assert.deepEqual(amounts(u('nahi, poore paise mile', { awaiting: 'confirm', pending: p })), ['work', 600, 600]);
+});
+test('paid in full: "sab milake kitna" is still a total question', () => assert.equal(u('Sab milake kitna baaki hai?').intent, 'QUERY_TOTAL'));

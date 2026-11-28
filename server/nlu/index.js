@@ -1,10 +1,10 @@
 // understand(text, lang, context, employers) -> { intent, slots, confidence, missing, warnings, entry, ... }
 // Pure and synchronous: runs on the server and, as an offline fallback, in the browser.
-import { tokenize, keyText } from './normalize.js';
+import { tokenize, keyText, rx } from './normalize.js';
 import { findNumbers } from './numbers.js';
 import { findDate, todayISO, relOf } from './dates.js';
 import { findEmployer, nameFromAnswer } from './employers.js';
-import { KW, RX, categoryOf, baseIntent } from './intents.js';
+import { KW, RX, categoryAt, paidCue, baseIntent } from './intents.js';
 import { checkEntry } from '../ledger/checks.js';
 
 export { tokenize } from './normalize.js';
@@ -13,6 +13,7 @@ export { todayISO } from './dates.js';
 
 const YESNO_AWAITS = new Set(['confirm', 'employer_confirm', 'employer_suggest', 'undo_confirm', 'check_overpaid', 'check_unusual', 'check_unusual_total', 'nudge_remind']);
 const SLOT_AWAITS = new Set(['employer', 'amount_due', 'amount_paid', 'amount_advance', 'amount_kind', 'which', 'which_amount', 'date', 'query_employer']);
+const ENGLISH_KW = /^(due|wage|vage|rate|salary|get|got|received|recieved|paid|given|gave|pay|payment|advance|balance|remaining|pending|should)$/;
 const LOG_TYPES = { LOG_WORK: 'work', LOG_PAYMENT: 'payment', LOG_ADVANCE: 'advance' };
 const STRONG = new Set(['HELP', 'UNDO_LAST', 'SHARE_STATEMENT', 'REMIND', 'QUERY_TOTAL', 'WEEKLY_SUMMARY']);
 
@@ -25,15 +26,18 @@ export function parse(text, today, employers = []) {
     for (let i = n.start; i <= n.end; i++) used.add(i);
   });
   tokens.forEach((t, i) => {
-    if (!t.sep && categoryOf(t.key)) used.add(i);
+    if (!t.sep && categoryAt(tokens, i)) used.add(i);
   });
   const employer = findEmployer(tokens, employers, used);
   const kt = keyText(tokens);
+  // "poore paise mil gaye" / "pura mila" / "sab mil gaya": paid in full (not a day fraction)
+  const paidFull = FULL_PAID.test(kt);
+  const ktForDay = kt.replace(FULL_PAID_G, ' ');
   let fraction = null;
-  if (RX.half.test(kt)) fraction = 0.5;
-  else if (RX.full.test(kt)) fraction = 1;
+  if (RX.half.test(ktForDay)) fraction = 0.5;
+  else if (RX.full.test(ktForDay)) fraction = 1;
   const dayNum = nums.find((n) => n.kind === 'days');
-  return {
+  const p = {
     text,
     tokens,
     kt,
@@ -45,8 +49,16 @@ export function parse(text, today, employers = []) {
     date: findDate(tokens, nums, today),
     questionMark: /[?？]/.test(text),
     wordCount: tokens.filter((t) => !t.sep).length,
+    paidFull,
   };
+  p.amounts = assignAmounts(p);
+  return p;
 }
+
+const FULL_PAID_BODY =
+  '(?:pure|pura|puri|sare|sara|sari|sab|sabhi|full|poora)(?: (?:ke ke|ka ka))?(?: (?:paise|paisa|pese|rupaye|rupye|payment|pement|hisab|amount|mazduri|majduri))?(?: (?:ke|ka))? (?:mil|mila|mile|mili|mil gaya|mil gaye|mil gae|mil gai|mil gayi|de diye|de die|de diya|de dia|diye|die|diya|dia|paid|pay|ho gaya|chuka|chukaya|chuka diya)';
+const FULL_PAID = rx(FULL_PAID_BODY);
+const FULL_PAID_G = new RegExp('(?:^| )(?:' + FULL_PAID_BODY + ')(?= |$)', 'g');
 
 /** Label every money number as due / paid / advance / balance (or unlabeled) using nearby keywords. */
 export function assignAmounts(p) {
@@ -59,7 +71,7 @@ export function assignAmounts(p) {
   const catAt = (i) => {
     const t = tokens[i];
     if (!t || t.sep) return null;
-    const c = categoryOf(t.key);
+    const c = categoryAt(tokens, i);
     if (c) return c;
     // "600 mein se 400" -> 600 is the total due
     if (/^(men|mein|me|main|mai)$/.test(t.key) && tokens[i + 1] && tokens[i + 1].key === 'se') return 'due';
@@ -73,15 +85,20 @@ export function assignAmounts(p) {
       if (t.sep || numAt.has(i)) return null;
       if (KW.boundary.test(t.key)) return null;
       const c = catAt(i);
-      if (c) return c;
+      if (c) return { cat: c, eng: ENGLISH_KW.test(t.key) };
+      // "500 nahi diye": skip the negation so the paid word (marked as unpaid) is reached
+      if (/^(nahin|nahi|nai|nhi)$/.test(t.key)) continue;
       if (KW.filler.test(t.key)) continue;
       seen++;
     }
     return null;
   };
   for (const n of p.moneyNums) {
-    const cat = scan(n.end + 1, 1, 3) || scan(n.start - 1, -1, 3);
-    (cat ? res[cat] : res.unlabeled).push(n.value);
+    const fwd = scan(n.end + 1, 1, 3);
+    const back = scan(n.start - 1, -1, 3);
+    // English puts the word before the number ("wage 600, received 500"); Hindi after ("600 banta, 400 mila")
+    const hit = fwd && fwd.eng && back ? back : fwd || back;
+    (hit ? res[hit.cat] : res.unlabeled).push(n.value);
   }
   return res;
 }
@@ -96,13 +113,13 @@ function extractSlots(p, intent, ctx) {
   if (p.days != null) s.day_fraction = p.days;
   else if (p.fraction != null) s.day_fraction = p.fraction;
 
-  const a = assignAmounts(p);
+  const a = p.amounts || assignAmounts(p);
   const type = LOG_TYPES[intent] || (ctx.pending && ctx.pending.type) || null;
   const zero = RX.zero.test(p.kt);
   const awaiting = ctx.awaiting;
 
   if (awaiting === 'amount_kind' && ctx.unlabeled != null) {
-    if (a.paid.length || p.tokens.some((t) => KW.paid.test(t.key))) s.amount_paid = ctx.unlabeled;
+    if (a.paid.length || paidCue(p.tokens)) s.amount_paid = ctx.unlabeled;
     else if (a.due.length || p.tokens.some((t) => KW.due.test(t.key))) s.amount_due = ctx.unlabeled;
     return s;
   }
@@ -123,25 +140,32 @@ function extractSlots(p, intent, ctx) {
       } else if (s.amount_due == null && s.amount_paid != null) s.amount_due = unl[0];
       else if (s.amount_paid == null && s.amount_due != null) s.amount_paid = unl[0];
       else if (s.amount_due == null) {
-        if (p.tokens.some((t) => KW.paid.test(t.key)) && intent !== 'CORRECTION') s.amount_paid = unl[0];
+        if (paidCue(p.tokens) && intent !== 'CORRECTION') s.amount_paid = unl[0];
         else s.amount_due = unl[0];
       }
     }
     if (s.amount_paid == null && a.balance.length && s.amount_due != null) {
       s.amount_paid = Math.max(0, s.amount_due - a.balance[0]);
     }
+    // "400 diye, 200 baaki" -> due 600
+    if (s.amount_due == null && s.amount_paid != null && a.balance.length) s.amount_due = s.amount_paid + a.balance[0];
+    if (s.amount_paid == null && a.balance.length) s.amount_balance = a.balance[0];
+    if (p.paidFull && s.amount_paid == null) s.paid_full = true;
     if (s.amount_paid == null && zero && (awaiting === 'amount_paid' || intent === 'LOG_WORK' || intent === 'CORRECTION')) {
       s.amount_paid = 0;
     }
     if (a.advance.length) s.amount_advance_extra = a.advance[0];
   } else if (type === 'payment') {
-    const v = a.paid[0] ?? a.unlabeled[0] ?? a.balance[0] ?? a.due[0];
+    // never take a "baaki" / "nahi diye" amount as paid
+    const v = a.paid[0] ?? a.unlabeled[0] ?? a.due[0];
     if (v != null) s.amount_paid = v;
   } else if (type === 'advance') {
     const v = a.advance[0] ?? a.unlabeled[0] ?? a.paid[0] ?? a.due[0];
     if (v != null) s.amount_advance = v;
   } else if (all.length) {
     s.amount_unlabeled = all[0];
+  } else if (a.balance.length) {
+    s.stated_balance = a.balance[0];
   }
   return s;
 }
@@ -156,6 +180,8 @@ export function newEntry(type, today) {
     amount_due: null,
     amount_paid: null,
     amount_advance: null,
+    paidFull: false,
+    balanceStated: null,
     dueDefaulted: false,
     defaultWage: null,
     acks: {},
@@ -192,7 +218,17 @@ function applySlots(entry, s) {
   }
   if (s.amount_paid != null) {
     e.amount_paid = s.amount_paid;
+    e.paidFull = false;
+    e.balanceStated = null;
     delete e.acks.overpaid;
+  } else if (s.paid_full) {
+    e.paidFull = true;
+    e.balanceStated = null;
+    e.amount_paid = null;
+  } else if (s.amount_balance != null) {
+    e.balanceStated = s.amount_balance;
+    e.paidFull = false;
+    e.amount_paid = null;
   }
   if (s.amount_advance != null) e.amount_advance = s.amount_advance;
   return e;
@@ -211,6 +247,8 @@ export function finalize(entry, employers = [], opts = {}) {
         e.defaultWage = emp.daily_wage;
       }
     }
+    if (e.amount_due != null && e.paidFull) e.amount_paid = e.amount_due;
+    else if (e.amount_due != null && e.balanceStated != null) e.amount_paid = Math.max(0, e.amount_due - e.balanceStated);
   }
   const missing = [];
   if (!e.employer) missing.push('employer');
@@ -285,7 +323,7 @@ export function understand(text, lang = 'hi', ctx = {}, employers = [], opts = {
       const emp = nameFromAnswer(p.tokens, employers, used);
       if (emp) slots.employer = emp;
     }
-    const slotInfo = ['employer', 'date', 'day_fraction', 'amount_due', 'amount_paid', 'amount_advance', 'amount_unlabeled'].some((k) => slots[k] != null);
+    const slotInfo = ['employer', 'date', 'day_fraction', 'amount_due', 'amount_paid', 'amount_advance', 'amount_unlabeled', 'amount_balance', 'paid_full'].some((k) => slots[k] != null);
     const newType = LOG_TYPES[base];
     if (STRONG.has(base) || (newType && pending && newType !== pending.type && p.moneyNums.length && p.employer && !no)) {
       intent = base;
@@ -310,7 +348,9 @@ export function understand(text, lang = 'hi', ctx = {}, employers = [], opts = {
       intent = 'CORRECTION';
     }
   } else if (awaiting && SLOT_AWAITS.has(awaiting)) {
-    if (STRONG.has(base) || (base === 'QUERY_BALANCE' && awaiting !== 'query_employer' && awaiting !== 'employer')) {
+    // a stated "200 baaki" / "200 nahi mile" while filling an entry is an answer, not a balance question
+    const statedAnswer = base === 'QUERY_BALANCE' && pending && p.moneyNums.length > 0;
+    if (STRONG.has(base) || (base === 'QUERY_BALANCE' && !statedAnswer && awaiting !== 'query_employer' && awaiting !== 'employer')) {
       intent = base;
     } else if (awaiting === 'query_employer') {
       intent = ctx.queryIntent || 'QUERY_BALANCE';

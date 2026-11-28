@@ -2,8 +2,8 @@
 import { rx } from './normalize.js';
 
 export const KW = {
-  paid: /^(mil|mila|mile|mili|milegi|milega|milta|milte|milgaya|milgaye|milgai|gaye|diya|diye|die|dia|dedia|dediya|dediye|dedie|paid|pay|payment|received|recieved|got|gave|given|hath|cash|vachindi|vachayi|vachai|vachi|vachanu|vacindi|vachay|icharu|ichadu|ichindi|ichanu|ichharu|sikitu|sikide|siktu|sigtu|sikitide|kotaru|kotru|kotidare|kotidaru|kotiddare|kota|kote|bantu)$/,
-  due: /^(banta|bante|banti|bantha|banata|bana|bani|bane|banti|hona|honi|hone|dena|deni|dene|rate|ret|reet|dihadi|dihari|diadi|dihadhi|majduri|majaduri|majdori|mazduri|majdur|kamai|kamaya|kamaye|kamayi|vage|vages|salary|selari|tankha|tankhvah|pagar|kuli|ravali|ravalsindi|ravalsi|ravalsinavi|ravalisindi|barabeku|barabekitu|barbeku|barbekitu|barabekita|sambala|sambalam|kharcha|charge|jitna|tay|fix)$/,
+  paid: /^(get|mil|mila|mile|mili|milegi|milega|milta|milte|milgaya|milgaye|milgai|gaye|diya|diye|die|dia|dedia|dediya|dediye|dedie|paid|pay|payment|received|recieved|got|gave|given|hath|cash|vachindi|vachayi|vachai|vachi|vachanu|vacindi|vachay|icharu|ichadu|ichindi|ichanu|ichharu|sikitu|sikide|siktu|sigtu|sikitide|kotaru|kotru|kotidare|kotidaru|kotiddare|kota|kote|bantu)$/,
+  due: /^(due|wage|banta|bante|banti|bantha|banata|bana|bani|bane|banti|hona|honi|hone|dena|deni|dene|rate|ret|reet|dihadi|dihari|diadi|dihadhi|majduri|majaduri|majdori|mazduri|majdur|kamai|kamaya|kamaye|kamayi|vage|vages|salary|selari|tankha|tankhvah|pagar|kuli|ravali|ravalsindi|ravalsi|ravalsinavi|ravalisindi|barabeku|barabekitu|barbeku|barbekitu|barabekita|sambala|sambalam|kharcha|charge|jitna|tay|fix)$/,
   advance: /^(advance|advans|edvans|advanse|edvance|adavans|edavans|adhvans|advanc|udhar|udhari|udharr|karja|karj|karza|loan|lon|apu|sala|pesgi|peshgi)$/,
   balance: /^(baki|bakaya|baki|bacha|bache|bachi|remaining|balance|belens|pending|bakiya)$/,
   boundary: /^(aur|and|mariyu|matu|mattu|lekin|par|but|phir|fir|tab|then|inka|ani)$/,
@@ -11,7 +11,7 @@ export const KW = {
 };
 
 export const RX = {
-  work: rx('kam|kaam|kam kiya|din|dino|dihadi|dihari|sait|site|saite|saiat|pani|kelasa|kelas|cheshanu|chesanu|chesa|chesi|cheshamu|chesamu|cheshanu|madide|madidini|madidivi|madidevu|madidini|work|vork|vorked|worked|duty|dyuti|shift|majduri|roju|dina|lebar|labor|labour|mistri|chinai|putai|kheti|khet|ropai|katai'),
+  work: rx('kam|kaam|kam kiya|safai|safaai|jhadu|jharu|pocha|ponchha|pocha laga|bartan|khana banaya|khana banana|khana bana|khana banaye|putai|painting|penting|chinai|majduri|mazduri|majdoori|ghar ka kam|din|dino|dihadi|dihari|sait|site|saite|saiat|pani|kelasa|kelas|cheshanu|chesanu|chesa|chesi|cheshamu|chesamu|cheshanu|madide|madidini|madidivi|madidevu|madidini|work|vork|vorked|worked|duty|dyuti|shift|majduri|roju|dina|lebar|labor|labour|mistri|chinai|putai|kheti|khet|ropai|katai'),
   question: rx('kitna|kitne|kitni|kitana|kitane|kitnaa|kya|kaun|kon|kisse|kiska|kiski|kiske|how|what|enta|enti|entha|ventha|eshtu|estu|yeshtu|eshtu barabeku|batao|bata|batana|batado|bataiye|bolo|boliye|sunao|chepu|cheppu|cheppandi|chepandi|chepu|helu|heli|helri|dikhao|tell|show|janna|pata'),
   hisab: rx('hisab|hisaab|lekha|leka|lekka|account|akaunt|balance|belens|statement|khata|lekhajokha|lena|lene|leni|ravali|barabeku|pending'),
   total: rx('sab|sabka|sabse|sabhi|sabko|kul|total|tutal|totel|motam|mottam|motham|otu|ottu|ellaru|ella|elara|anni|andari|andaru|milake|milakar|milkar|milaake|all|overall|ekunda'),
@@ -33,6 +33,37 @@ export const RX = {
   skip: rx('chhodo|chodo|chhod|chod do|skip|nahi batana|mat pucho|vadu|vaddu|beda|next|aage|baad mein|bad men|later'),
 };
 
+// Negation next to a "paid" word ("nahi mila", "500 nahi diye", "mila nahi") means NOT paid.
+const NEG_BEFORE = /^(nahin|nahi|nai|nhi|na|not|never|didnt|ledu|illa)$/;
+const NEG_AFTER = /^(nahin|nahi|nai|nhi|not|ledu|illa)$/;
+const PRESENT = /^(hai|hain|he|h|hei)$/;
+
+function word(tokens, i) {
+  const t = tokens[i];
+  return t && !t.sep ? t.key : null;
+}
+
+/** Category of token i in context: negated "paid" words and "lena/dena hai" count as balance (unpaid). */
+export function categoryAt(tokens, i) {
+  const k = word(tokens, i);
+  if (!k) return null;
+  if (KW.paid.test(k)) {
+    const prev = word(tokens, i - 1);
+    const prev2 = word(tokens, i - 2);
+    if ((prev && NEG_BEFORE.test(prev)) || (prev2 && NEG_BEFORE.test(prev2) && /^(bhi|abhi|tak|koi)$/.test(prev)) || (word(tokens, i + 1) && NEG_AFTER.test(word(tokens, i + 1)))) return 'balance';
+    if (k === 'get' || k === 'got') return word(tokens, i - 1) === 'should' ? 'due' : 'paid';
+    return 'paid';
+  }
+  if (/^(lena|lene|leni|dena|dene|deni)$/.test(k) && PRESENT.test(word(tokens, i + 1) || '')) return 'balance';
+  if (/^(lena|lene|leni)$/.test(k)) return 'balance';
+  return categoryOf(k);
+}
+
+/** True when the sentence has a "paid" word that is not negated. */
+export function paidCue(tokens) {
+  return tokens.some((t, i) => !t.sep && categoryAt(tokens, i) === 'paid');
+}
+
 export function categoryOf(key) {
   if (KW.paid.test(key)) return 'paid';
   if (KW.due.test(key)) return 'due';
@@ -49,7 +80,8 @@ export function baseIntent(p) {
   const kt = p.kt;
   const n = p.moneyNums.length;
   const has = (k) => RX[k].test(kt);
-  const anyKw = (cat) => p.tokens.some((t) => !t.sep && KW[cat].test(t.key));
+  const anyKw = (cat) => p.tokens.some((t, i) => !t.sep && categoryAt(p.tokens, i) === cat);
+  const a = p.amounts || { due: [], paid: [], advance: [], balance: [], unlabeled: [] };
 
   if (has('help') && n === 0 && !p.employer) return 'HELP';
   if ((has('undoWhich') && has('undoVerb')) || (has('undoAlone') && !p.employer && n === 0)) return 'UNDO_LAST';
@@ -65,6 +97,10 @@ export function baseIntent(p) {
   }
   if (anyKw('advance') && n > 0) return 'LOG_ADVANCE';
   const workCue = has('work') || p.fraction != null || p.days != null || anyKw('due');
+  // "Verma ji ka 200 baaki hai" / "500 nahi diye": a statement about money still owed, never a payment
+  if (n > 0 && !workCue && a.balance.length && !a.paid.length && !a.due.length && !a.advance.length && !a.unlabeled.length) return 'QUERY_BALANCE';
+  // "Verma ji 600 400": two bare amounts = due then paid
+  if (n >= 2 && a.unlabeled.length >= 2 && !a.paid.length && !a.due.length && !a.advance.length) return 'LOG_WORK';
   if (workCue && (n > 0 || p.employer || p.fraction != null || p.days != null || has('zero'))) return 'LOG_WORK';
   if (anyKw('paid') && n > 0) return 'LOG_PAYMENT';
   if (n > 0 && p.employer) return 'LOG_PAYMENT';
