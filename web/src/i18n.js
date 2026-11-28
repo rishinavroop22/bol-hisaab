@@ -2,7 +2,7 @@
 // and only a few words in the worker's language.
 export const UI = {
   hi: {
-    tap: 'बटन दबाइए और बोलिए', listening: 'सुन रहा हूँ…', thinking: 'समझ रहा हूँ…', speaking: 'बोल रहा हूँ…',
+    tap: 'बटन दबाइए और बोलिए', trySaying: 'ऐसे बोलिए', weeks: (n) => `${n} ${n === 1 ? 'हफ्ता' : 'हफ्ते'}`, listening: 'सुन रहा हूँ…', thinking: 'समझ रहा हूँ…', speaking: 'बोल रहा हूँ…',
     due: 'बनता', paid: 'मिला', balance: 'बाकी', advance: 'एडवांस', total: 'कुल बाकी', week: 'इस हफ़्ते',
     earned: 'कमाई', received: 'मिला', days: 'दिन', repeat: 'दोबारा सुनें', help: 'मदद', helper: 'सहायक',
     whatsapp: 'WhatsApp पर भेजें', viewStatement: 'हिसाब देखें', yes: 'हाँ', no: 'नहीं', example: '“आज वर्मा जी के यहाँ काम किया, 600 बनता था, 400 मिला”',
@@ -13,7 +13,7 @@ export const UI = {
     undone: 'हटा दिया', saved: 'लिख लिया', owes: 'आप पर', today: 'आज',
   },
   te: {
-    tap: 'బటన్ నొక్కి మాట్లాడండి', listening: 'వింటున్నాను…', thinking: 'అర్థం చేసుకుంటున్నాను…', speaking: 'చెబుతున్నాను…',
+    tap: 'బటన్ నొక్కి మాట్లాడండి', trySaying: 'ఇలా చెప్పండి', weeks: (n) => `${n} ${n === 1 ? 'వారం' : 'వారాలు'}`, listening: 'వింటున్నాను…', thinking: 'అర్థం చేసుకుంటున్నాను…', speaking: 'చెబుతున్నాను…',
     due: 'రావాలి', paid: 'వచ్చింది', balance: 'బాకీ', advance: 'అడ్వాన్స్', total: 'మొత్తం బాకీ', week: 'ఈ వారం',
     earned: 'సంపాదన', received: 'వచ్చింది', days: 'రోజులు', repeat: 'మళ్ళీ వినండి', help: 'సహాయం', helper: 'సహాయకుడు',
     whatsapp: 'WhatsApp లో పంపండి', viewStatement: 'లెక్క చూడండి', yes: 'అవును', no: 'కాదు', example: '“ఈ రోజు వర్మ గారి దగ్గర పని చేశాను, 600 రావాలి, 400 వచ్చాయి”',
@@ -24,7 +24,7 @@ export const UI = {
     undone: 'తీసేశాను', saved: 'రాసుకున్నాను', owes: 'మీరు ఇవ్వాలి', today: 'ఈ రోజు',
   },
   kn: {
-    tap: 'ಬಟನ್ ಒತ್ತಿ ಮಾತನಾಡಿ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…', thinking: 'ಅರ್ಥ ಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ…', speaking: 'ಹೇಳುತ್ತಿದ್ದೇನೆ…',
+    tap: 'ಬಟನ್ ಒತ್ತಿ ಮಾತನಾಡಿ', trySaying: 'ಹೀಗೆ ಹೇಳಿ', weeks: (n) => `${n} ವಾರ`, listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…', thinking: 'ಅರ್ಥ ಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ…', speaking: 'ಹೇಳುತ್ತಿದ್ದೇನೆ…',
     due: 'ಬರಬೇಕು', paid: 'ಸಿಕ್ಕಿದೆ', balance: 'ಬಾಕಿ', advance: 'ಅಡ್ವಾನ್ಸ್', total: 'ಒಟ್ಟು ಬಾಕಿ', week: 'ಈ ವಾರ',
     earned: 'ಗಳಿಕೆ', received: 'ಸಿಕ್ಕಿದೆ', days: 'ದಿನ', repeat: 'ಮತ್ತೆ ಕೇಳಿ', help: 'ಸಹಾಯ', helper: 'ಸಹಾಯಕ',
     whatsapp: 'WhatsApp ನಲ್ಲಿ ಕಳಿಸಿ', viewStatement: 'ಲೆಕ್ಕ ನೋಡಿ', yes: 'ಹೌದು', no: 'ಇಲ್ಲ', example: '“ಇವತ್ತು ವರ್ಮ ಅವರ ಹತ್ತಿರ ಕೆಲಸ ಮಾಡಿದೆ, 600 ಬರಬೇಕು, 400 ಸಿಕ್ಕಿತು”',

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { amt } from '@shared/speech/responses.js';
 import { ui } from '../i18n.js';
 import { hasVoice } from '../voice/speaker.js';
@@ -15,6 +16,21 @@ export default function Home({ dialog, state, recognizer, go }) {
   COLORS = new Map(state.employers.map((e) => [e.id, e.color]));
   const supported = recognizer.supported;
   const nudge = state.nudges && state.nudges[0];
+  const totalDue = state.employers.reduce((a, e) => a + Math.max(0, e.balance || 0), 0);
+  const chipsRef = useRef(null);
+  const [chipFade, setChipFade] = useState(false);
+  useEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return undefined;
+    const check = () => setChipFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      el.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [state.employers]);
   const showYesNo = state.awaiting && /^(confirm|check_|employer_confirm|employer_suggest|undo_confirm|nudge_remind)/.test(state.awaiting) && state.phase !== 'LISTENING';
 
   if (!supported) {
@@ -52,12 +68,19 @@ export default function Home({ dialog, state, recognizer, go }) {
         </div>
       </header>
 
+      {state.employers.length > 0 && (
+        <div className="total-bar" aria-label={T.total}>
+          <span className="total-label">{T.total}</span>
+          <span className={`total-amt ${totalDue > 0 ? 'owed' : ''}`}>₹{amt(totalDue)}</span>
+        </div>
+      )}
+
       {nudge && !state.display && state.phase === 'IDLE' && (
         <button className={`nudge ${nudge.level}`} onClick={() => dialog.playNudge(nudge)}>
           <BellIcon />
           <span className="nudge-name">{nudge.name}</span>
           <span className="nudge-amt">₹{amt(nudge.balance)}</span>
-          <span className="nudge-age">{nudge.weeks}w</span>
+          <span className="nudge-age">{T.weeks(nudge.weeks)}</span>
         </button>
       )}
 
@@ -66,7 +89,8 @@ export default function Home({ dialog, state, recognizer, go }) {
       </main>
 
       {state.employers.length > 0 && (
-        <nav className="chips" aria-label="Employers">
+        <div className={`chips-wrap ${chipFade ? 'fade' : ''}`}>
+        <nav className="chips" aria-label="Employers" ref={chipsRef}>
           {state.employers.map((e) => (
             <button key={e.id} className="chip" style={{ '--c': e.color }} onClick={() => dialog.tapEmployer(e)}>
               <span className="chip-dot">{initial(e.name)}</span>
@@ -76,6 +100,7 @@ export default function Home({ dialog, state, recognizer, go }) {
             </button>
           ))}
         </nav>
+        </div>
       )}
 
       {showYesNo && (
@@ -144,11 +169,11 @@ function Stage({ state, T, dialog }) {
     );
   }
   const said = state.phase === 'SPEAKING' || d ? <p className="say">{state.say}</p> : null;
+  const heard = state.heard ? <p className="heard small">“{state.heard}”</p> : null;
   if (!d) {
     return (
       <div className="card intro">
-        <div className="intro-mic"><MicIcon size={44} /></div>
-        <p className="intro-title">{T.tap}</p>
+        <p className="intro-label">{T.trySaying}</p>
         <p className="intro-example">{T.example}</p>
       </div>
     );
@@ -157,6 +182,7 @@ function Stage({ state, T, dialog }) {
     case 'entry':
       return (
         <div className={`card entry ${d.warn ? 'warn' : ''}`}>
+          {heard}
           <EntryCard e={d.entry} T={T} />
           {said}
         </div>
@@ -164,6 +190,7 @@ function Stage({ state, T, dialog }) {
     case 'question':
       return (
         <div className="card question">
+          {heard}
           <div className="q-icon">
             {d.slot === 'employer' || d.slot === 'employer_confirm' ? <PersonIcon /> : d.slot === 'date' ? <CalendarIcon /> : d.slot === 'which' ? <HelpIcon size={56} /> : <RupeeIcon />}
           </div>
@@ -189,14 +216,14 @@ function Stage({ state, T, dialog }) {
     case 'hint':
       return (
         <div className={`card result ${d.kind === 'cross' ? 'bad' : ''}`}>
-          <div className={`badge ${d.kind === 'cross' ? 'bad' : 'muted'}`}>{d.kind === 'cross' ? <CrossIcon /> : <MicIcon size={56} />}</div>
+          <div className={`badge ${d.kind === 'cross' ? 'bad' : 'muted'}`}>{d.kind === 'cross' ? <CrossIcon /> : <HelpIcon size={56} />}</div>
           {said}
         </div>
       );
     case 'mic':
       return (
         <div className="card result bad">
-          <div className="badge bad"><MicIcon size={56} /></div>
+          <div className="badge bad"><CrossIcon /></div>
           <p className="say">{T.mic}</p>
           <button className="btn" onClick={dialog.retryMic}>{T.retry}</button>
         </div>
@@ -281,7 +308,7 @@ function Stage({ state, T, dialog }) {
           <div className="badge warn"><BellIcon size={56} /></div>
           <div className="big-amount">
             <span className="amount">₹{amt(d.nudge.balance)}</span>
-            <span className="amount-label">{d.nudge.name} · {d.nudge.weeks}w</span>
+            <span className="amount-label">{d.nudge.name} · {T.weeks(d.nudge.weeks)}</span>
           </div>
           {d.helpline && (
             <a className="btn ghost" href={`tel:${d.helpline.number}`}>📞 {T.helpline} {d.helpline.number}</a>
@@ -295,7 +322,6 @@ function Stage({ state, T, dialog }) {
         <div className="card intro">
           <div className="intro-mic"><HelpIcon size={44} /></div>
           {said}
-          <p className="intro-example">{T.example}</p>
         </div>
       );
   }
