@@ -95,3 +95,44 @@ test('appendEntry links prev_hash', () => {
   const a = db.prepare('SELECT hash FROM entries WHERE id = 1').get();
   assert.equal(b.prev_hash, a.hash);
 });
+
+// ---------- Statement wording ----------
+import { statementMessage, reminderMessage, balanceText } from '../server/speech/responses.js';
+
+test('"N din ka" only when the balance is exactly the fully unpaid days', () => {
+  const db = fresh();
+  createEntry(db, work('2026-11-20', 600, 400)); // partly paid: 200 owed
+  let s = employerSummary(db, 1);
+  assert.equal(s.unpaidDays, 0);
+  assert.equal(balanceText('hi', 'Verma ji', s), 'Verma ji se 200 rupaye baaki hai.');
+  const db2 = fresh();
+  createEntry(db2, work('2026-11-20', 600, 0));
+  createEntry(db2, work('2026-11-21', 600, 0));
+  s = employerSummary(db2, 1);
+  assert.equal(s.unpaidDays, 2);
+  assert.match(balanceText('hi', 'Verma ji', s), /2 din ka 1,?200 rupaye/);
+});
+
+test('WhatsApp text lists Received and Advance separately; reminder has no fake day count', () => {
+  const db = fresh();
+  createEntry(db, work('2026-11-20', 600, 400));
+  createEntry(db, { employer_id: 1, type: 'advance', work_date: '2026-11-21', amount_advance: 100, transcript: 'adv' });
+  const st = createStatement(db, 1, 'http://x');
+  const snap = { worker: 'Raju', employer: 'Verma ji', entries: [], totals: employerSummary(db, 1) };
+  const msg = statementMessage(snap, 'http://x/s/A');
+  assert.match(msg, /Received: ₹400\n/);
+  assert.match(msg, /Advance: ₹100\n/);
+  assert.match(msg, /Balance due: ₹100/);
+  assert.doesNotMatch(reminderMessage(snap, 'u'), /din ka/);
+  assert.ok(st);
+});
+
+test('demo transcripts match the saved amounts', async () => {
+  const { seedDemo } = await import('../server/routes/demo.js');
+  const db = fresh();
+  seedDemo(db, '2026-11-29');
+  for (const e of db.prepare("SELECT * FROM entries WHERE type = 'work'").all()) {
+    const m = e.transcript.match(/(\d+) (mila|mile)/);
+    if (m) assert.equal(Number(m[1]), e.amount_paid, e.transcript);
+  }
+});

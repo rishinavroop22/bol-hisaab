@@ -23,7 +23,8 @@ export function seedDemo(db, today) {
     const wd = weekdayOf(date);
     if (wd === 0) continue; // Sunday off
     if (d >= -20 && d <= -9 && wd !== 3) {
-      plan.push([verma, d, 'work', 1, 600, d % 3 === 0 ? 600 : 400, 'Verma ji ki site pe poora din kaam kiya, 600 banta tha, 400 mila']);
+      const got = d % 3 === 0 ? 600 : 400;
+      plan.push([verma, d, 'work', 1, 600, got, `Verma ji ki site pe poora din kaam kiya, 600 banta tha, ${got} mila`]);
     } else if (wd === 3 && d < -1) {
       plan.push([sharma, d, 'work', 0.5, 300, 0, 'Sharma ji ke yahan aadha din kaam kiya, 300 banta tha, kuch nahi mila']);
     } else if (d > -9 && d < 0) {

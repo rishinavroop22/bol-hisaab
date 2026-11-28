@@ -345,7 +345,7 @@ export function createDialog({ recognizer, speaker, chime }) {
       if (known && known.response) {
         text += ' ' + (known.response.response === 'confirm' ? L().employerConfirmed(b.employer.name) : L().employerDisputed(b.employer.name));
       }
-      return speak(text, { display: { kind: 'amount', employer: b.employer, amount: b.balance, days: b.pendingDays, response: known && known.response } });
+      return speak(text, { display: { kind: 'amount', employer: b.employer, amount: b.balance, days: b.unpaidDays, response: known && known.response } });
     }
     const st = await api.statement(emp.id);
     const message = intent === 'SHARE_STATEMENT' ? st.whatsappText : st.reminderText;

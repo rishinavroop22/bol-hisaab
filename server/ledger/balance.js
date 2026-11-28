@@ -11,6 +11,8 @@ export function summarize(entries) {
   let days = 0;
   let running = 0;
   let pendingDays = 0;
+  let unpaidDays = 0; // work days since the last settle-up with nothing paid
+  let unpaidDue = 0;
   let oldestUnpaid = null;
   let lastPayment = null;
   for (const r of rows) {
@@ -21,11 +23,17 @@ export function summarize(entries) {
     if (r.type === 'work') {
       days += r.day_fraction || 0;
       pendingDays += r.day_fraction || 0;
+      if (r.amount_paid === 0 && r.amount_advance === 0) {
+        unpaidDays += r.day_fraction || 0;
+        unpaidDue += r.amount_due;
+      }
       if (running > 0 && !oldestUnpaid) oldestUnpaid = r.work_date;
     }
     if (r.amount_paid > 0) lastPayment = r.work_date;
     if (running <= 0) {
       pendingDays = 0;
+      unpaidDays = 0;
+      unpaidDue = 0;
       oldestUnpaid = null;
     }
   }
@@ -34,6 +42,8 @@ export function summarize(entries) {
     balance: due - paid - advance,
     days: round2(days),
     pendingDays: round2(pendingDays),
+    // "N din ka ₹X baaki" is only true when the balance is exactly those fully unpaid days
+    unpaidDays: unpaidDays > 0 && unpaidDue === due - paid - advance ? round2(unpaidDays) : 0,
     oldestUnpaid,
     lastPayment,
     entries: rows.length,

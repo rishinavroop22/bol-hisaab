@@ -288,7 +288,7 @@ export function warningText(lang, w) {
 export function balanceText(lang, name, s) {
   const L = t(lang);
   if (!s || (s.due === 0 && s.paid === 0 && s.advance === 0 && s.entries === 0)) return L.noEmployer(name);
-  if (s.balance > 0) return L.balance(name, s.pendingDays, amt(s.balance));
+  if (s.balance > 0) return L.balance(name, s.unpaidDays || 0, amt(s.balance));
   if (s.balance === 0) return L.balanceZero(name);
   return L.balanceNeg(name, amt(-s.balance));
 }
@@ -323,7 +323,8 @@ export function statementMessage(snap, url) {
   if (snap.entries.length > 15) lines.push(`(+${snap.entries.length - 15} more)`);
   lines.push('');
   lines.push(`Kul kaam / Total earned: ₹${amt(snap.totals.due)}`);
-  lines.push(`Mila / Received: ₹${amt(snap.totals.paid + snap.totals.advance)}`);
+  lines.push(`Mila / Received: ₹${amt(snap.totals.paid)}`);
+  if (snap.totals.advance) lines.push(`Advance: ₹${amt(snap.totals.advance)}`);
   lines.push(`*Baaki / Balance due: ₹${amt(snap.totals.balance)}*`);
   lines.push('');
   lines.push(`Poora hisaab dekhein aur pushti karein / View, verify & confirm: ${url}`);
@@ -331,7 +332,7 @@ export function statementMessage(snap, url) {
 }
 
 export function reminderMessage(snap, url) {
-  const days = snap.totals.pendingDays;
+  const days = snap.totals.unpaidDays || 0;
   return (
     `Namaste ${snap.employer}, ${days > 0 ? `${days} din ka ` : ''}₹${amt(snap.totals.balance)} baaki hai. Kripya de dijiye. Dhanyavaad.\n` +
     `- ${snap.worker || ''}\n\nHisaab / Statement: ${url}`
