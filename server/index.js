@@ -61,10 +61,19 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const dbFile = process.env.DB_PATH || path.join(ROOT, 'data', 'bolhisaab.db');
   const db = openDb(dbFile);
-  if (process.env.DEMO_SEED_ON_EMPTY === '1' && !db.prepare('SELECT 1 FROM entries LIMIT 1').get() && !db.prepare('SELECT 1 FROM profile').get()) {
-    const { seedDemo } = await import('./routes/demo.js');
+  if (process.env.DEMO_SEED_ON_EMPTY === '1') {
+    // Public demo (render.yaml): start with demo data and put it back every hour,
+    // so one visitor's test entries never confuse the next. Local `docker compose up` never sets this.
+    const { seedDemo, resetAll } = await import('./routes/demo.js');
     const { todayISO } = await import('./nlu/dates.js');
-    console.log('Empty database: loaded demo data', seedDemo(db, todayISO()));
+    if (!db.prepare('SELECT 1 FROM entries LIMIT 1').get() && !db.prepare('SELECT 1 FROM profile').get()) {
+      console.log('Empty database: loaded demo data', seedDemo(db, todayISO()));
+    }
+    const minutes = Number(process.env.DEMO_RESET_MINUTES) || 60;
+    setInterval(() => {
+      resetAll(db, { profile: true });
+      console.log('Demo data reset', seedDemo(db, todayISO()));
+    }, minutes * 60 * 1000).unref();
   }
   const port = Number(process.env.PORT) || 3000;
   const server = createApp(db).listen(port, '0.0.0.0', () => {

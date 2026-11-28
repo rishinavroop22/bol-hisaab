@@ -7,7 +7,7 @@ services:
     plan: free
     healthCheckPath: /api/health
     envVars:
-      # Free instances have no persistent disk: load demo data whenever the database starts empty,
-      # so evaluators always see a working ledger.
+      # Free instances have no persistent disk: load demo data on start and restore it every hour
+      # (DEMO_RESET_MINUTES), so every evaluator sees the same clean ledger.
       - key: DEMO_SEED_ON_EMPTY
         value: "1"
