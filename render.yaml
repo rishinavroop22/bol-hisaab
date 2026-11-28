@@ -1,0 +1,13 @@
+# One-click deploy on Render (free plan): https://render.com/deploy?repo=https://github.com/rishinavroop22/bol-hisaab
+# Uses the same Dockerfile as `docker compose up`. No secrets required.
+services:
+  - type: web
+    name: bol-hisaab
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      # Free instances have no persistent disk: load demo data whenever the database starts empty,
+      # so evaluators always see a working ledger.
+      - key: DEMO_SEED_ON_EMPTY
+        value: "1"

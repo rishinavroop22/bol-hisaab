@@ -61,6 +61,11 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const dbFile = process.env.DB_PATH || path.join(ROOT, 'data', 'bolhisaab.db');
   const db = openDb(dbFile);
+  if (process.env.DEMO_SEED_ON_EMPTY === '1' && !db.prepare('SELECT 1 FROM entries LIMIT 1').get() && !db.prepare('SELECT 1 FROM profile').get()) {
+    const { seedDemo } = await import('./routes/demo.js');
+    const { todayISO } = await import('./nlu/dates.js');
+    console.log('Empty database: loaded demo data', seedDemo(db, todayISO()));
+  }
   const port = Number(process.env.PORT) || 3000;
   const server = createApp(db).listen(port, '0.0.0.0', () => {
     console.log(`Bol Hisaab running on http://localhost:${port}  (LLM: ${llmStatus()}, db: ${dbFile})`);
