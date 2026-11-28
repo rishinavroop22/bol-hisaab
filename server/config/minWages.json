@@ -1,0 +1,15 @@
+{
+  "_note": "PLACEHOLDER figures for the unskilled daily minimum wage. Every value is marked verify:true. The team must check each one against the latest official notification and fill in source_url before relying on it. The app only uses these for a gentle hint, never to block an entry.",
+  "states": {
+    "central": { "label": "Central sphere (Area C)", "unskilled_daily": 543, "verify": true, "source_url": "" },
+    "delhi": { "label": "Delhi", "unskilled_daily": 695, "verify": true, "source_url": "" },
+    "karnataka": { "label": "Karnataka", "unskilled_daily": 500, "verify": true, "source_url": "" },
+    "telangana": { "label": "Telangana", "unskilled_daily": 450, "verify": true, "source_url": "" },
+    "andhra": { "label": "Andhra Pradesh", "unskilled_daily": 450, "verify": true, "source_url": "" },
+    "maharashtra": { "label": "Maharashtra", "unskilled_daily": 450, "verify": true, "source_url": "" },
+    "uttarpradesh": { "label": "Uttar Pradesh", "unskilled_daily": 412, "verify": true, "source_url": "" },
+    "bihar": { "label": "Bihar", "unskilled_daily": 412, "verify": true, "source_url": "" },
+    "tamilnadu": { "label": "Tamil Nadu", "unskilled_daily": 450, "verify": true, "source_url": "" },
+    "rajasthan": { "label": "Rajasthan", "unskilled_daily": 285, "verify": true, "source_url": "" }
+  }
+}

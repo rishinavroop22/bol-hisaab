@@ -1,0 +1,5 @@
+{
+  "_note": "PLACEHOLDER. The team must verify these numbers before the demo. Shown only when wages are unpaid for 30+ days.",
+  "default": { "label": "Shram Suvidha / e-Shram helpline", "number": "14434", "verify": true, "source_url": "" },
+  "samadhan": { "label": "Samadhan wage complaint portal", "url": "https://samadhan.labour.gov.in", "verify": true }
+}
