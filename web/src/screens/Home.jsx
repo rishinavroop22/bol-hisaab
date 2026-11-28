@@ -3,6 +3,9 @@ import { amt } from '@shared/speech/responses.js';
 import { ui } from '../i18n.js';
 import { hasVoice } from '../voice/speaker.js';
 import { todayLocal } from '../api.js';
+import VoiceOrb from '../visual/VoiceOrb.jsx';
+import CountUp from '../components/CountUp.jsx';
+import { voiceLevel } from '../voice/level.js';
 import {
   MicIcon, StopIcon, RepeatIcon, HelpIcon, CheckIcon, CrossIcon, PersonIcon, CalendarIcon,
   RupeeIcon, SunIcon, WhatsAppIcon, BellIcon, UndoIcon, ListIcon, ShieldIcon,
@@ -31,7 +34,14 @@ export default function Home({ dialog, state, recognizer, go }) {
       window.removeEventListener('resize', check);
     };
   }, [state.employers]);
-  const showYesNo = state.awaiting && /^(confirm|check_|employer_confirm|employer_suggest|undo_confirm|nudge_remind)/.test(state.awaiting) && state.phase !== 'LISTENING';
+  const d0 = state.display;
+  const flash = d0 && d0.kind === 'tick' ? 'success' : d0 && (d0.kind === 'cross' || d0.kind === 'mic') ? 'error' : null;
+  const orbState =
+    state.phase === 'LISTENING' ? 'listening' : state.phase === 'THINKING' ? 'thinking' : flash || (state.phase === 'SPEAKING' ? 'speaking' : 'idle');
+  // a big read-back / answer card needs the room: the orb shrinks while it is shown
+  const compact = !!d0 && state.phase !== 'LISTENING' && state.phase !== 'THINKING' && !['tick', 'cross', 'hint', 'mic'].includes(d0.kind);
+  const confirming = !!state.awaiting && /^(confirm|check_|employer_confirm|employer_suggest|undo_confirm|nudge_remind)/.test(state.awaiting);
+  const showYesNo = confirming && state.phase !== 'LISTENING';
 
   if (!supported) {
     return (
@@ -61,22 +71,22 @@ export default function Home({ dialog, state, recognizer, go }) {
               {state.queued ? `${state.queued} ${T.queued}` : '⚡'}
             </span>
           ) : null}
-          <span className="pill">{LANG_LABEL[state.lang]}</span>
-          <button className="icon-btn" onClick={() => go('/helper')} aria-label={T.helper}>
+ <span className="pill glass">{LANG_LABEL[state.lang]}</span>
+          <button className="icon-btn glass" onClick={() => go('/helper')} aria-label={T.helper}>
             <ListIcon />
           </button>
         </div>
       </header>
 
       {state.employers.length > 0 && (
-        <div className="total-bar" aria-label={T.total}>
+        <div className="total-bar glass" aria-label={T.total}>
           <span className="total-label">{T.total}</span>
-          <span className={`total-amt ${totalDue > 0 ? 'owed' : ''}`}>₹{amt(totalDue)}</span>
+          <CountUp value={totalDue} className={`total-amt ${totalDue > 0 ? 'owed' : ''}`} />
         </div>
       )}
 
       {nudge && !state.display && state.phase === 'IDLE' && (
-        <button className={`nudge ${nudge.level}`} onClick={() => dialog.playNudge(nudge)}>
+        <button className={`nudge glass ${nudge.level}`} onClick={() => dialog.playNudge(nudge)}>
           <BellIcon />
           <span className="nudge-name">{nudge.name}</span>
           <span className="nudge-amt">₹{amt(nudge.balance)}</span>
@@ -84,15 +94,19 @@ export default function Home({ dialog, state, recognizer, go }) {
         </button>
       )}
 
+      <section className={`orb-stage ${compact ? 'compact' : ''} ${confirming ? 'tight' : ''}`}>
+        <VoiceOrb state={orbState} level={voiceLevel.get} />
+      </section>
+
       <main className="stage" aria-live="polite">
         <Stage state={state} T={T} dialog={dialog} />
       </main>
 
-      {state.employers.length > 0 && (
+      {state.employers.length > 0 && !confirming && !(d0 && d0.kind === 'total') && (
         <div className={`chips-wrap ${chipFade ? 'fade' : ''}`}>
         <nav className="chips" aria-label="Employers" ref={chipsRef}>
           {state.employers.map((e) => (
-            <button key={e.id} className="chip" style={{ '--c': e.color }} onClick={() => dialog.tapEmployer(e)}>
+            <button key={e.id} className="chip glass" style={{ '--c': e.color }} onClick={() => dialog.tapEmployer(e)}>
               <span className="chip-dot">{initial(e.name)}</span>
               <span className="chip-name">{e.name}</span>
               <span className={`chip-amt ${e.balance > 0 ? 'owed' : ''}`}>₹{amt(e.balance)}</span>
@@ -105,17 +119,17 @@ export default function Home({ dialog, state, recognizer, go }) {
 
       {showYesNo && (
         <div className="yesno">
-          <button className="yn yes" onClick={dialog.tapYes} aria-label={T.yes}>
+          <button className="yn yes glass" onClick={dialog.tapYes} aria-label={T.yes}>
             <CheckIcon size={36} /> {T.yes}
           </button>
-          <button className="yn no" onClick={dialog.tapNo} aria-label={T.no}>
+          <button className="yn no glass" onClick={dialog.tapNo} aria-label={T.no}>
             <CrossIcon size={36} /> {T.no}
           </button>
         </div>
       )}
 
       <footer className="controls">
-        <button className="side-btn" onClick={dialog.repeat} disabled={!state.say} aria-label={T.repeat}>
+        <button className="side-btn glass" onClick={dialog.repeat} disabled={!state.say} aria-label={T.repeat}>
           <RepeatIcon />
           <span>{T.repeat}</span>
         </button>
@@ -127,7 +141,7 @@ export default function Home({ dialog, state, recognizer, go }) {
           {state.phase === 'LISTENING' ? <StopIcon /> : <MicIcon size={60} />}
           <span className="ring" aria-hidden="true" />
         </button>
-        <button className="side-btn" onClick={() => dialog.handleText('madad')} aria-label={T.help}>
+        <button className="side-btn glass" onClick={() => dialog.handleText('madad')} aria-label={T.help}>
           <HelpIcon />
           <span>{T.help}</span>
         </button>
@@ -153,10 +167,7 @@ function Stage({ state, T, dialog }) {
   if (state.phase === 'LISTENING') {
     return (
       <div className="card listening">
-        <div className="bars" aria-hidden="true">
-          <i /><i /><i /><i /><i />
-        </div>
-        <p className="heard big">{state.interim || ' '}</p>
+        <p className="heard big">{state.interim || '…'}</p>
       </div>
     );
   }
@@ -205,7 +216,7 @@ function Stage({ state, T, dialog }) {
           {d.employer && (
             <div className="big-amount">
               <EmployerTag emp={d.employer} T={T} />
-              <span className="amount">₹{amt(Math.max(0, d.amount))}</span>
+              <CountUp value={Math.max(0, d.amount)} className="amount" />
               <span className="amount-label">{T.balance}</span>
             </div>
           )}
@@ -233,7 +244,7 @@ function Stage({ state, T, dialog }) {
         <div className="card">
           <div className="big-amount">
             <EmployerTag emp={d.employer} T={T} />
-            <span className={`amount ${d.amount < 0 ? 'neg' : ''}`}>₹{amt(Math.abs(d.amount))}</span>
+            <CountUp value={Math.abs(d.amount)} className={`amount ${d.amount < 0 ? 'neg' : ''}`} />
             <span className="amount-label">
               {d.amount < 0 ? `${T.advance} · ${T.owes}` : T.balance}
               {d.days > 0 ? ` · ${d.days} ${T.days}` : ''}
@@ -251,7 +262,7 @@ function Stage({ state, T, dialog }) {
       return (
         <div className="card">
           <div className="big-amount">
-            <span className="amount">₹{amt(d.amount)}</span>
+            <CountUp value={d.amount} className="amount" />
             <span className="amount-label">{T.total}</span>
           </div>
           <ul className="mini-list">

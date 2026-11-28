@@ -41,6 +41,9 @@ export default function App() {
 
   const loadProfile = useMemo(
     () => async () => {
+      // Profile and balances load in parallel; Home waits for both (briefly) so the total, nudge and
+      // chips are there on its first paint instead of shifting the layout in afterwards.
+      const balances = Promise.race([dialog.refresh(), new Promise((r) => setTimeout(r, 1500))]);
       try {
         const p = await api.profile();
         setProfileInfo(p);
@@ -48,8 +51,8 @@ export default function App() {
       } catch {
         /* offline: keep whatever we had */
       }
+      await balances;
       setLoaded(true);
-      dialog.refresh();
     },
     [],
   );
@@ -61,7 +64,24 @@ export default function App() {
     return () => window.removeEventListener('online', online);
   }, [loadProfile]);
 
-  if (!loaded) return <div className="splash" aria-busy="true" />;
+  if (!loaded) {
+    // same markup as the static shell in index.html: no flash between HTML and React
+    return (
+      <div className="screen home" aria-busy="true">
+        <header className="topbar">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">₹</span>
+            <span className="brand-name">बोल हिसाब</span>
+          </div>
+        </header>
+        <section className="orb-stage">
+          <div className="orb">
+            <div className="orb-fallback" />
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (path.startsWith('/helper')) {
     return <Helper dialog={dialog} state={state} profileInfo={profileInfo} onProfile={loadProfile} go={go} />;

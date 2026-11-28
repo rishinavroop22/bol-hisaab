@@ -7,12 +7,17 @@ let current = null; // keep a reference so Chrome does not garbage-collect the u
 function loadVoices() {
   if (synth) voices = synth.getVoices();
 }
+// getVoices() can start the OS speech engine synchronously (slow on a cold start), so it is not
+// called while the page loads: first use, or idle time after load, whichever comes first.
 if (synth) {
-  loadVoices();
   synth.addEventListener?.('voiceschanged', loadVoices);
+  const warm = () => setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(loadVoices, { timeout: 4000 }) : loadVoices()), 2500);
+  if (document.readyState === 'complete') warm();
+  else window.addEventListener('load', warm, { once: true });
 }
 
 export function pickVoice(lang) {
+  if (!voices.length) loadVoices();
   const code = CODES[lang] || 'hi-IN';
   const prefix = code.slice(0, 2);
   const norm = (v) => v.lang.replace('_', '-').toLowerCase();

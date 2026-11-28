@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ export function createApp(db) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true);
+  app.use(compression());
   app.use(express.json({ limit: '200kb' }));
 
   app.get('/api/health', (req, res) => res.json({ ok: true, llm: llmStatus(), time: new Date().toISOString() }));

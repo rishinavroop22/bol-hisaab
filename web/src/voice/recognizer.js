@@ -1,4 +1,6 @@
 // Wraps the browser Web Speech API (Chrome / Edge). No key needed.
+import { voiceLevel } from './level.js';
+
 const Impl = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
 export function createRecognizer() {
@@ -19,6 +21,7 @@ export function createRecognizer() {
       const r = rec;
       rec = null;
       r.onresult = r.onerror = r.onend = null;
+      voiceLevel.stop();
       try {
         r.abort();
       } catch {
@@ -41,6 +44,13 @@ export function createRecognizer() {
     r.interimResults = true;
     r.continuous = false;
     r.maxAlternatives = 3;
+    // visual only: drives the orb (no second mic stream)
+    voiceLevel.start();
+    r.onsoundstart = () => voiceLevel.sound();
+    r.onspeechstart = () => voiceLevel.speech();
+    r.onspeechend = () => voiceLevel.quiet();
+    r.onsoundend = () => voiceLevel.quiet();
+    r.onaudioend = () => voiceLevel.stop();
     r.onresult = (ev) => {
       let interim = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -60,6 +70,7 @@ export function createRecognizer() {
           }
         } else interim += res[0].transcript;
       }
+      if (interim) voiceLevel.interim(interim);
       if (interim && onInterim) onInterim(interim);
     };
     r.onerror = (ev) => {
@@ -69,6 +80,7 @@ export function createRecognizer() {
       onError && onError(ev.error);
     };
     r.onend = () => {
+      voiceLevel.stop();
       if (rec === r) rec = null;
       if (!gotFinal) onNoResult && onNoResult();
     };

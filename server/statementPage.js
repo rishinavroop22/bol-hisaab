@@ -123,26 +123,28 @@ function page(title, body) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${esc(title)} · Bol Hisaab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
 <style>
 :root{--ink:#1d1a16;--muted:#6b6358;--bg:#fff8ee;--card:#fff;--line:#eadfce;--green:#1f7a3a;--red:#b42318;--accent:#e8590c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI","Noto Sans","Noto Sans Devanagari","Nirmala UI",sans-serif}
-.wrap{max-width:860px;margin:0 auto;padding:20px 16px 40px}
-.brand{color:var(--accent);font-weight:700;letter-spacing:.02em}
-h1{font-size:30px;line-height:1.15;margin:6px 0 12px}h1 span{font-size:18px;color:var(--muted);font-weight:600}
-.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI","Noto Sans","Nirmala UI",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;padding:28px 18px 48px}
+.brand{color:var(--accent);font-weight:700;letter-spacing:.04em;font-size:14px;text-transform:uppercase}
+h1{font-size:32px;line-height:1.15;margin:8px 0 16px;letter-spacing:-.02em;font-weight:800}h1 span{font-size:18px;color:var(--muted);font-weight:600}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 20px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .verify{display:flex;gap:12px;align-items:flex-start;margin:16px 0;padding:12px 14px;border-radius:12px;border:2px solid}
 .verify.ok{border-color:var(--green);background:#eaf7ee}.verify.bad{border-color:var(--red);background:#fdecea}
 .vicon{font-size:26px;font-weight:800;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
 .ok .vicon{background:var(--green)}.bad .vicon{background:var(--red)}
 .hash{font-size:12px;color:var(--muted);word-break:break-all;margin-top:4px}
-.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
-.totals div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px}
-.totals span{font-size:14px;color:var(--muted);line-height:1.2}.totals b{font-size:22px}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.totals div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.totals span{font-size:13px;color:var(--muted);line-height:1.25;font-weight:600}.totals b{font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .totals .due{background:var(--accent);border-color:var(--accent);color:#fff}.totals .due span{color:#ffe8d9}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f6ecdd;font-size:13px}
-.n{text-align:right;white-space:nowrap}.heard{color:var(--muted);font-size:12px;margin-top:2px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f6ecdd;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.heard{color:var(--muted);font-size:12px;margin-top:2px}
 .resp{margin:16px 0;padding:12px 14px;border-radius:12px;font-weight:700}.resp small{display:block;font-weight:400;color:var(--muted)}
 .resp.confirm{background:#eaf7ee;color:var(--green)}.resp.dispute{background:#fdecea;color:var(--red)}
 .employer{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}

@@ -139,7 +139,7 @@ export default function Onboarding({ recognizer, speaker, states, onDone, go }) 
           <span className="brand-mark" aria-hidden="true">₹</span>
           <span className="brand-name">बोल हिसाब</span>
         </div>
-        <button className="icon-btn" onClick={() => go('/helper')} aria-label="Helper">
+        <button className="icon-btn glass" onClick={() => go("/helper")} aria-label="Helper">
           <ListIcon />
         </button>
       </header>

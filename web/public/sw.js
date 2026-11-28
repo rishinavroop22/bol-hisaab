@@ -1,6 +1,6 @@
 // Service worker: makes Bol Hisaab installable and lets the app shell open without network.
 // API calls are never cached; unsent entries are queued by the page (localStorage) and retried.
-const CACHE = 'bolhisaab-v1';
+const CACHE = 'bolhisaab-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-maskable.svg'];
 
 self.addEventListener('install', (e) => {
