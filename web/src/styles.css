@@ -132,7 +132,7 @@ a { color: inherit; }
 .intro-example { color: #fff; margin: 0; font-size: 19px; line-height: 1.4; max-width: 30ch; }
 .intro-mic, .q-icon { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 122, 24, 0.16); color: #ffb27a; border: 1px solid rgba(255, 122, 24, 0.35); }
 
-.badge { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #fff; animation: pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.badge { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #fff; animation: pop 0.4s var(--ease-out); }
 .badge.ok { background: var(--green); box-shadow: 0 0 30px -4px var(--green); }
 .badge.bad { background: var(--red); box-shadow: 0 0 30px -4px var(--red); }
 .badge.muted { background: rgba(255, 255, 255, 0.12); color: #fff; }
