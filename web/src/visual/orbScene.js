@@ -2,7 +2,7 @@
 // createOrb(host, { lowEnd }) -> { setState(state), setLevel(numberOrGetter), dispose() }
 import {
   WebGLRenderer, Scene, PerspectiveCamera, IcosahedronGeometry, ShaderMaterial, Mesh, BufferGeometry,
-  BufferAttribute, Points, PointsMaterial, AdditiveBlending, CanvasTexture, Color, Group,
+  BufferAttribute, Points, PointsMaterial, AdditiveBlending, CanvasTexture, Color, Group, Sprite, SpriteMaterial,
 } from 'three';
 
 const NOISE = /* glsl */ `
@@ -49,17 +49,24 @@ void main(){
 const FRAG = /* glsl */ `
 uniform vec3 uA; uniform vec3 uB; uniform vec3 uTint; uniform float uTintAmt; uniform float uFlash;
 varying vec3 vN; varying vec3 vView; varying float vNoise;
+uniform float uOpacity;
 void main(){
+  vec3 N = normalize(vN);
   vec3 V = normalize(vView);
-  float fres = pow(1.0 - max(dot(normalize(vN), V), 0.0), 2.4);
-  float g = clamp(vN.y * 0.5 + 0.5 + vNoise * 0.22, 0.0, 1.0);
+  float facing = max(dot(N, V), 0.0);
+  float fres = pow(1.0 - facing, 2.2);
+  // saffron (top-left) -> magenta (bottom-right), stirred by the noise
+  float g = smoothstep(0.22, 0.78, dot(N, normalize(vec3(-0.65, 0.75, 0.2))) * 0.5 + 0.5 + vNoise * 0.15);
   vec3 base = mix(uB, uA, g);
   base = mix(base, uTint, uTintAmt);
-  vec3 rim = mix(vec3(1.0, 0.86, 0.72), uTint + 0.25, uTintAmt);
-  float glow = 0.78 + 0.32 * (vNoise * 0.5 + 0.5);
-  vec3 core = mix(base, vec3(1.0, 0.82, 0.62), pow(max(dot(normalize(vN), normalize(vec3(-0.4, 0.6, 1.0))), 0.0), 6.0) * 0.45);
-  vec3 col = core * glow + rim * fres * 1.4 + uFlash * 0.4;
-  gl_FragColor = vec4(col, 1.0);
+  // white-gold rim; in thinking/success/error it takes on the tint
+  vec3 rim = mix(vec3(1.0, 0.9, 0.62), mix(uTint, vec3(1.0), 0.45), uTintAmt * 0.8);
+  float inner = 1.0 + 0.4 * (vNoise * 0.5 + 0.5) + facing * 0.25;            // light moving inside
+  float spec = pow(max(dot(N, normalize(vec3(-0.45, 0.6, 1.0))), 0.0), 18.0);
+  vec3 col = base * inner + rim * fres * 2.4 + vec3(1.0, 0.95, 0.85) * spec * 0.5 + uFlash * 0.5;
+  // translucent body, bright opaque rim: reads as light rather than a solid ball
+  float alpha = clamp(uOpacity + fres * 0.75 + spec * 0.3 + uFlash * 0.3, 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }`;
 
 const SAFFRON = new Color('#ff7a18');
@@ -68,6 +75,7 @@ const TEAL = new Color('#14b8a6');
 const GREEN = new Color('#22c55e');
 const RED = new Color('#ef4444');
 const WHITE = new Color('#ffe9d6');
+const HALO = new Color('#ff8a3d');
 
 // target look per state
 const LOOK = {
@@ -78,6 +86,21 @@ const LOOK = {
   success: { disp: 0.07, freq: 1.5, speed: 0.4, ripple: 0, swirl: 1.2, tint: GREEN, tintAmt: 0.8 },
   error: { disp: 0.06, freq: 1.5, speed: 0.4, ripple: 0, swirl: 0.5, tint: RED, tintAmt: 0.7 },
 };
+
+function haloTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.55, 'rgba(255,255,255,0.75)');
+  grd.addColorStop(0.72, 'rgba(255,255,255,0.32)');
+  grd.addColorStop(0.86, 'rgba(255,255,255,0.08)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  return new CanvasTexture(c);
+}
 
 function dotTexture() {
   const c = document.createElement('canvas');
@@ -109,9 +132,22 @@ export function createOrb(host, { lowEnd = false } = {}) {
 
   const uniforms = {
     uTime: { value: 0 }, uDisp: { value: 0.07 }, uFreq: { value: 1.3 }, uRipple: { value: 0 }, uSpeed: { value: 0.22 },
-    uA: { value: SAFFRON.clone() }, uB: { value: MAGENTA.clone() }, uTint: { value: TEAL.clone() }, uTintAmt: { value: 0 }, uFlash: { value: 0 },
+    uA: { value: SAFFRON.clone() }, uB: { value: MAGENTA.clone() }, uTint: { value: TEAL.clone() }, uTintAmt: { value: 0 }, uFlash: { value: 0 }, uOpacity: { value: 0.55 },
   };
-  const sphere = new Mesh(new IcosahedronGeometry(1, lowEnd ? 4 : 5), new ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG }));
+  const sphere = new Mesh(
+    new IcosahedronGeometry(1, lowEnd ? 4 : 5),
+    new ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }),
+  );
+  sphere.renderOrder = 1;
+
+  // soft additive halo behind the orb
+  const haloTex = haloTexture();
+  const haloMat = new SpriteMaterial({ map: haloTex, color: new Color('#ff8a3d'), transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending, opacity: 0.8 });
+  const halo = new Sprite(haloMat);
+  halo.scale.setScalar(3.3); // fills the visible height: fades out before the canvas edge
+  halo.position.z = -0.6;
+  halo.renderOrder = 0;
+  scene.add(halo);
   group.add(sphere);
 
   // orbiting particles
@@ -196,6 +232,13 @@ export function createOrb(host, { lowEnd = false } = {}) {
 
     const s = group.scale.x + (scale - group.scale.x) * Math.min(1, k * 2);
     group.scale.setScalar(s);
+    // halo: warm saffron-gold, takes the state tint, swells with voice / speech / success
+    tmp.copy(HALO).lerp(u.uTint.value, u.uTintAmt.value);
+    haloMat.color.copy(tmp);
+    const haloBoost = st === 'listening' ? level * 0.35 : st === 'speaking' ? (scale - 1) * 4 : 0;
+    haloMat.opacity += (0.8 + haloBoost + u.uFlash.value * 0.4 + Math.sin(t * 1.3) * 0.05 - haloMat.opacity) * k;
+    halo.scale.setScalar(Math.min(3.3 * s + u.uFlash.value * 0.3, 3.45));
+    halo.position.x = group.position.x;
     group.position.x = shake ? Math.sin(t * 60) * 0.08 * shake : 0;
     group.rotation.y += dt * 0.15;
 
@@ -267,6 +310,8 @@ export function createOrb(host, { lowEnd = false } = {}) {
       pgeo.dispose();
       pmat.dispose();
       tex.dispose();
+      haloMat.dispose();
+      haloTex.dispose();
       renderer.dispose();
       canvas.remove();
     },
