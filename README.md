@@ -8,6 +8,9 @@ Built for *India Runs on Voice* (Scaler × Wispr Flow), theme: **livelihoods and
 
 **Live demo:** https://bol-hisaab.onrender.com (open in Chrome and allow the mic; free hosting, so the first load after a quiet spell can take ~50 seconds. It is one shared demo ledger, reset to the demo data every hour and on every restart.)
 
+**Demo video:** https://www.youtube.com/watch?v=mY2SXKsqDYw  
+**Pitch deck:** https://drive.google.com/file/d/1TpYj-R9uOUsQpz-DtnamrGdUll5XHTya/view?usp=sharing
+
 ---
 
 ## Run it
