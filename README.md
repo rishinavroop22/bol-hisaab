@@ -98,7 +98,7 @@ Hindi numbers like *dedh sau* (150), *dhai hazaar* (2,500), *saadhe teen sau* (3
 npm install && npm --prefix web install
 npm run build:web        # builds the React app into server/public
 npm start                # http://localhost:3000
-npm test                 # 96 tests: parser (Hindi, Devanagari, Telugu, Kannada), ledger, hash chain
+npm test                 # 139 tests: parser (Hindi, Devanagari, Telugu, Kannada), ledger, hash chain
 ```
 
 `npm test` also passes inside the container: `docker compose exec app npm test`.
